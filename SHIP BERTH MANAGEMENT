@@ -1,0 +1,256 @@
+#include <iostream>
+#include <algorithm>
+#include <string>
+#include <vector>
+#include <queue>
+#include <iomanip>
+#include <limits>
+
+using namespace std;
+
+// ================= SHIP BASE CLASS =================
+
+class Ship {
+private:
+    string shipID;
+    string shipName;
+    string type;
+    double arrivalTime;
+    double estimatedDuration;
+    int priority;
+
+public:
+    Ship(string id, string name, string shipType,
+         double arrival, double duration, int prio)
+        : shipID(id),
+          shipName(name),
+          type(shipType),
+          arrivalTime(arrival),
+          estimatedDuration(duration),
+          priority(prio) {}
+
+    string getShipID() const {
+        return shipID;
+    }
+
+    string getShipName() const {
+        return shipName;
+    }
+
+    string getType() const {
+        return type;
+    }
+
+    double getArrivalTime() const {
+        return arrivalTime;
+    }
+
+    double getDuration() const {
+        return estimatedDuration;
+    }
+
+    int getPriority() const {
+        return priority;
+    }
+
+    virtual void displayInfo() const {
+        cout << "\nShip ID: " << shipID;
+        cout << "\nShip Name: " << shipName;
+        cout << "\nShip Type: " << type;
+        cout << "\nArrival Time: " << arrivalTime << " hours";
+        cout << "\nDuration: " << estimatedDuration << " hours";
+        cout << "\nPriority: " << priority;
+    }
+
+    virtual ~Ship() {}
+};
+
+// ================= CONTAINER SHIP =================
+
+class ContainerShip : public Ship {
+private:
+    int TEU;
+    string cargoType;
+
+public:
+    ContainerShip(string id, string name, int teu,
+                  string cargo, double arrival,
+                  double duration, int prio)
+        : Ship(id, name, "Container",
+               arrival, duration, prio),
+          TEU(teu),
+          cargoType(cargo) {}
+
+    void displayInfo() const override {
+        Ship::displayInfo();
+        cout << "\nTEU: " << TEU;
+        cout << "\nCargo Type: " << cargoType;
+    }
+};
+
+// ================= TANKER SHIP =================
+
+class TankerShip : public Ship {
+private:
+    double capacity;
+    string oilType;
+
+public:
+    TankerShip(string id, string name, double cap,
+               string oil, double arrival,
+               double duration, int prio)
+        : Ship(id, name, "Tanker",
+               arrival, duration, prio),
+          capacity(cap),
+          oilType(oil) {}
+
+    void displayInfo() const override {
+        Ship::displayInfo();
+        cout << "\nCapacity: " << capacity << " barrels";
+        cout << "\nOil Type: " << oilType;
+    }
+};
+
+// ================= CARGO SHIP =================
+
+class CargoShip : public Ship {
+private:
+    double weight;
+    string goodsType;
+
+public:
+    CargoShip(string id, string name, double wt,
+              string goods, double arrival,
+              double duration, int prio)
+        : Ship(id, name, "Cargo",
+               arrival, duration, prio),
+          weight(wt),
+          goodsType(goods) {}
+
+    void displayInfo() const override {
+        Ship::displayInfo();
+        cout << "\nWeight: " << weight << " tons";
+        cout << "\nGoods Type: " << goodsType;
+    }
+};
+
+// ================= BERTH CLASS =================
+
+class Berth {
+private:
+    string berthID;
+    bool isOccupied;
+    Ship* currentShip;
+    double maxDepth;
+
+public:
+    Berth(string id, double depth)
+        : berthID(id),
+          isOccupied(false),
+          currentShip(nullptr),
+          maxDepth(depth) {}
+
+    bool allocate(Ship* ship) {
+        if (isOccupied || ship == nullptr) {
+            return false;
+        }
+
+        currentShip = ship;
+        isOccupied = true;
+        return true;
+    }
+
+    void release() {
+        currentShip = nullptr;
+        isOccupied = false;
+    }
+
+    bool isAvailable() const {
+        return !isOccupied;
+    }
+
+    Ship* getCurrentShip() const {
+        return currentShip;
+    }
+
+    string getBerthID() const {
+        return berthID;
+    }
+
+    double getMaxDepth() const {
+        return maxDepth;
+    }
+};
+
+// ================= SHIP COMPARATOR =================
+
+struct CompareShip {
+    bool operator()(Ship* a, Ship* b) const {
+
+        if (a->getPriority() != b->getPriority()) {
+            return a->getPriority() > b->getPriority();
+        }
+
+        return a->getArrivalTime() > b->getArrivalTime();
+    }
+};
+
+// ================= PORT CLASS =================
+
+class Port {
+private:
+    vector<Berth> berths;
+
+    priority_queue<Ship*, vector<Ship*>, CompareShip>
+        arrivalQueue;
+
+    vector<Ship*> allShips;
+
+    int totalBerths;
+    int allocatedCount;
+
+    double currentTime;
+    double totalWaitingTime;
+    int allocatedShipsCount;
+
+public:
+    Port(int numBerths)
+        : totalBerths(numBerths),
+          allocatedCount(0),
+          currentTime(0),
+          totalWaitingTime(0),
+          allocatedShipsCount(0) {
+
+        for (int i = 1; i <= numBerths; i++) {
+            berths.push_back(
+                Berth("B" + to_string(i), 15.0)
+            );
+        }
+    }
+
+    // Destructor
+    ~Port() {
+        for (Ship* ship : allShips) {
+            delete ship;
+        }
+    }
+
+    // Add Ship
+    void addShip(Ship* ship) {
+        if (ship == nullptr) {
+            return;
+        }
+
+        for (Ship* existing : allShips) {
+            if (existing->getShipID() == ship->getShipID()) {
+                cout << "\nError: Ship ID already exists!";
+                delete ship;
+                return;
+            }
+        }
+
+        allShips.push_back(ship);
+        arrivalQueue.push(ship);
+
+        cout << "\nShip added successfully!";
+    }
